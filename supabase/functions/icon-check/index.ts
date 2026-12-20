@@ -85,9 +85,9 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ correct: false });
       }
 
-      // 正解時：有効期限5分のトークンを生成して保存
+      // 正解時：有効期限15分のトークンを生成して保存
       const token = crypto.randomUUID();
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
       const { error: tokenError } = await supabaseAdmin.from("tokens").insert([
         {
