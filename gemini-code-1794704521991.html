@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ダッシュボード - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .filter-bar {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .filter-bar input, .filter-bar select {
+      flex: 1;
+      min-width: 200px;
+    }
+    .grid-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+    .program-card {
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .program-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+      border-color: var(--accent-color);
+    }
+    .tag {
+      display: inline-block;
+      background-color: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.8rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+    .program-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--primary-color);
+    }
+    .program-meta {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 1rem;
+      border-top: 1px solid #f3f4f6;
+      padding-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>新人研修プログラム作成ツール</h1>
+    <div class="user-info">
+      <span>管理者ユーザー</span>
+      <button class="logout-btn" onclick="location.href='login.html'">ログアウト</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="flex-between" style="margin-bottom: 1.5rem;">
+      <h2>研修プログラム一覧</h2>
+      <a href="create.html" class="btn">+ 新規作成</a>
+    </div>
+
+    <!-- 検索・絞り込みバー -->
+    <div class="filter-bar card" style="padding: 1rem;">
+      <input type="text" id="search-input" placeholder="キーワードで検索（タイトル、テーマなど）...">
+      <select id="filter-industry">
+        <option value="">すべての業種</option>
+        <option value="IT">IT・通信</option>
+        <option value="製造">製造・物流</option>
+        <option value="小売">小売・サービス</option>
+      </select>
+      <select id="filter-job">
+        <option value="">すべての職種</option>
+        <option value="エンジニア">エンジニア職</option>
+        <option value="営業">営業職</option>
+        <option value="事務">事務・バックオフィス</option>
+      </select>
+    </div>
+
+    <!-- プログラム一覧（ダミーデータ） -->
+    <div class="grid-list" id="program-grid">
+      <div class="program-card" onclick="location.href='create.html?id=1'">
+        <div>
+          <span class="tag">IT・通信 / エンジニア職 (5日間)</span>
+          <div class="program-title">2026年度 新人エンジニア基礎研修</div>
+          <p style="font-size: 0.9rem; color: var(--text-muted);">Git、Linux基本操作からWebアプリの仕組みまで網羅する初心者向けプログラム。</p>
+        </div>
+        <div class="program-meta">作成日: 2026-05-10</div>
+      </div>
+
+      <div class="program-card" onclick="location.href='create.html?id=2'">
+        <div>
+          <span class="tag">小売・サービス / 営業職 (3日間)</span>
+          <div class="program-title">新入社員ビジネスマナー＆提案営業基礎</div>
+          <p style="font-size: 0.9rem; color: var(--text-muted);">名刺交換から実践的なロールプレイ、顧客ヒアリングの基本を学ぶ。</p>
+        </div>
+        <div class="program-meta">作成日: 2026-05-12</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

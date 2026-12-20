@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>街並みといきものアイコン</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 20px;
+      padding: 24px;
+      box-sizing: border-box;
+      background: #fffaf2;
+      font-family: sans-serif;
+      touch-action: manipulation;
+    }
+    .cityscape {
+      display: block;
+      width: min(1100px, 100%);
+      height: auto;
+      border-radius: 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    #instruction {
+      margin: 0;
+      color: #333;
+      font-size: 18px;
+      text-align: center;
+    }
+    .icons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+    }
+    .icons svg {
+      width: 90px;
+      height: 90px;
+    }
+    .pickable {
+      cursor: pointer;
+    }
+    .pickable.selected {
+      opacity: 0.12;
+      pointer-events: none;
+    }
+    .selection-number {
+      font-family: sans-serif;
+      font-size: 30px;
+      font-weight: bold;
+      text-anchor: middle;
+      dominant-baseline: central;
+      fill: #333;
+      stroke: #fffaf2;
+      stroke-width: 5px;
+      paint-order: stroke;
+      pointer-events: none;
+    }
+    .retry-btn {
+      display: none;
+      padding: 10px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: #1e3a8a;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .retry-btn:hover {
+      background: #1e40af;
+    }
+  </style>
+</head>
+<body>
+  <svg
+    id="cityscape"
+    class="cityscape"
+    viewBox="0 0 1100 550"
+    role="img"
+    aria-label="水彩画タッチのヨーロッパの街並み">
+  </svg>
+
+  <p id="instruction">下の5つのアイコンを左から順番通りに、上の街並みからクリックしてください。</p>
+  <button type="button" id="retry-btn" class="retry-btn">やり直す</button>
+
+  <main class="icons" id="icons"></main>
+
+  <script type="module">
+    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+    // ==== データ定義 ==========================================================
+    const drawings = [
+  // ねこ
+  `<image href="cat.png" x="9" y="9" width="100" height="100" />`,
+
+  // いるか
+  `<image href="dolphin.png" x="9" y="9" width="110" height="110" />`,
+
+  // うさぎ
+  `<image href="rabbit.png" x="8" y="8" width="90" height="90" />`,
+
+  // かめ
+  `<image href="turtle.png" x="9" y="9" width="100" height="100" />`,
+
+  // かえる
+  `<image href="frog.png" x="12" y="12" width="90" height="90" />`
+    ];
+
+    const dummyDrawings = [
+  // シマウマ
+  `<image href="zebra.png" x="10" y="10" width="180" height="180" />`,
+
+  // タカ
+  `<image href="hawk.png" x="10" y="10" width="150" height="150" />`,
+
+  // サソリ
+  `<image href="scorpion.png" x="10" y="10" width="140" height="140" />`,
+
+  // カニ
+  `<image href="crab.png" x="10" y="10" width="100" height="100" />`,
+
+  // サカナ
+  `<image href="fish.png" x="10" y="10" width="90" height="90" />`
+    ];
+
+    const placements = [
+      { x: 105,  y: 255, size: 68, rotate: -10, flip: false },
+      { x: 315,  y: 335, size: 60, rotate:  12, flip: true  },
+      { x: 530,  y: 245, size: 76, rotate:  -6, flip: false },
+      { x: 775,  y: 340, size: 64, rotate:  10, flip: true  },
+      { x: 980,  y: 250, size: 58, rotate: -12, flip: false },
+      { x: 205,  y: 395, size: 58, rotate:   8, flip: true  },
+      { x: 415,  y: 175, size: 62, rotate:  -8, flip: false },
+      { x: 650,  y: 390, size: 60, rotate:  14, flip: true  },
+      { x: 865,  y: 185, size: 56, rotate: -10, flip: false },
+      { x: 1060, y: 390, size: 58, rotate:   6, flip: true  }
+    ];
+
+    const scenes = [
+      {
+        sky: "#b9dced",
+        ground: "#e6cba6",
+        roof: "#d98b70",
+        buildings: "#f0d0a0",
+        accent: "#c67c68"
+      },
+      {
+        sky: "#f2d8c4",
+        ground: "#d8c8a9",
+        roof: "#ad6c62",
+        buildings: "#f4dfbd",
+        accent: "#d39a68"
+      },
+      {
+        sky: "#c9dfd1",
+        ground: "#e8d9b8",
+        roof: "#c57962",
+        buildings: "#f3c88d",
+        accent: "#8b7972"
+      }
+    ];
+
+    // ==== ランダム化 ==========================================================
+    const scene = scenes[Math.floor(Math.random() * scenes.length)];
+    const watercolorSeed = Math.floor(Math.random() * 100);
+
+    // ==== DOM 生成 ============================================================
+    const allDrawings = [...drawings, ...dummyDrawings];
+    const iconsContainer = document.getElementById("icons");
+
+    function renderTargetIcons(indices) {
+      iconsContainer.innerHTML = indices
+        .map((idx, order) => {
+          const raw = allDrawings[idx] || "";
+          const match = raw.match(/href="([^"]+)"/);
+          const href = match ? match[1] : "";
+          const normalized = href
+            ? `<image href="${href}" x="10" y="10" width="90" height="90" preserveAspectRatio="xMidYMid meet" />`
+            : raw;
+          return `<svg viewBox="0 0 110 110" role="img" aria-label="ターゲットアイコン ${order + 1}">${normalized}</svg>`;
+        })
+        .join("");
+    }
+    renderTargetIcons([0, 1, 2, 3, 4]);
+
+    const iconCopies = allDrawings
+      .map((drawing, i) => {
+        const p = placements[i];
+        const flip = p.flip ? -1 : 1;
+        return `
+          <g class="pickable"
+             data-index="${i}"
+             data-x="${p.x}"
+             data-y="${p.y}"
+             transform="translate(${p.x} ${p.y}) rotate(${p.rotate}) scale(${flip * p.size / 110} ${p.size / 110})">
+            <circle cx="0" cy="0" r="80" fill="transparent" pointer-events="all"></circle>
+            <svg x="-55" y="-55" width="110" height="110" viewBox="0 0 110 110" overflow="visible">
+              ${drawing}
+            </svg>
+          </g>`;
+      })
+      .join("");
+
+    const cityscape = document.getElementById("cityscape");
+    cityscape.innerHTML = `
+      <defs>
+        <filter id="watercolor" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.025"
+                        numOctaves="2" seed="${watercolorSeed}" result="noise"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="5"/>
+        </filter>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="${scene.sky}"/>
+          <stop offset="1" stop-color="#fff0cf"/>
+        </linearGradient>
+      </defs>
+
+      <rect width="1100" height="550" fill="url(#sky)"/>
+
+      <g filter="url(#watercolor)" opacity=".55">
+        <circle cx="190" cy="90" r="120" fill="#fff8dd"/>
+        <ellipse cx="760" cy="110" rx="230" ry="65" fill="#f8d8c8"/>
+        <ellipse cx="460" cy="180" rx="300" ry="45" fill="#d1e9df"/>
+      </g>
+
+      <!-- 遠くの屋根 -->
+      <g filter="url(#watercolor)" stroke="#775b61" stroke-width="5">
+        <path fill="${scene.roof}"
+          d="M0 300 90 205 165 300 255 195 350 300 440 215 540 300
+             650 190 750 300 850 210 950 300 1035 215 1100 260v120H0Z"/>
+        <path fill="${scene.buildings}"
+          d="M0 320 130 245 250 320 360 230 480 320 610 235
+             740 320 860 230 980 320 1060 255 1100 280v100H0Z"/>
+      </g>
+
+      <!-- 中央の塔 -->
+      <g filter="url(#watercolor)" stroke="#765f59" stroke-width="6" stroke-linejoin="round">
+        <path fill="#f1d4a9" d="M455 315h190V175l-95-125-95 125Z"/>
+        <path fill="${scene.accent}" d="m445 180 105-155 105 155Z"/>
+        <path fill="#f8e6c5" d="M520 315V220q30-50 60 0v95Z"/>
+        <circle cx="550" cy="195" r="22" fill="#e9b85e"/>
+      </g>
+
+      <!-- 手前の建物 -->
+      <g filter="url(#watercolor)" stroke="#785c55" stroke-width="5" stroke-linejoin="round">
+        <path fill="${scene.buildings}" d="M35 380V265h150v115Z"/>
+        <path fill="${scene.accent}" d="m25 270 85-80 85 80Z"/>
+        <path fill="#f1d2a7" d="M190 380V300h190v80Z"/>
+        <path fill="${scene.roof}" d="m180 305 105-90 105 90Z"/>
+        <path fill="${scene.accent}" d="M730 380V280h170v100Z"/>
+        <path fill="#f1d2a7" d="m715 285 100-90 100 90Z"/>
+        <path fill="${scene.buildings}" d="M890 380V300h175v80Z"/>
+        <path fill="${scene.roof}" d="m875 305 100-85 105 85Z"/>
+      </g>
+
+      <!-- 窓 -->
+      <g fill="#7696a0" stroke="#fff0cf" stroke-width="5">
+        <path d="M65 285h35v45H65zm75 0h35v45h-35zm-75 65h35v30H65zm180-20h35v35h-35zm75 0h35v35h-35z"/>
+        <path d="M760 300h40v45h-40zm70 0h40v45h-40zm95 20h35v35h-35zm65 0h35v35h-35z"/>
+      </g>
+
+      <!-- 広場 -->
+      <path d="M0 380q300-70 550 0t550 0v170H0Z" fill="${scene.ground}"/>
+      <g filter="url(#watercolor)" opacity=".5" fill="#bca58a">
+        <path d="M0 430q300-55 550 0v12q-300-55-550 0zm600 0q250-55 500 0v12q-250-55-500 0z"/>
+        <path d="M290 390v160h12V390zm500 0v160h12V390z"/>
+      </g>
+
+      <!-- アイコン -->
+      <g>${iconCopies}</g>
+    `;
+
+    // ==== Supabase 設定（config.js から読み込み、未設定時はモック動作） =======
+    const FUNCTION_NAME = "icon-check";
+
+    const instruction = document.getElementById("instruction");
+    const retryBtn = document.getElementById("retry-btn");
+    let challengeId = null;
+    let selectedIds = [];
+    let isVerifying = false;
+
+    function resetSelection() {
+      selectedIds = [];
+      document.querySelectorAll(".pickable.selected").forEach((el) => {
+        el.classList.remove("selected");
+      });
+      document.querySelectorAll("#cityscape .selection-number").forEach((el) => {
+        el.remove();
+      });
+    }
+
+    retryBtn.addEventListener("click", () => {
+      retryBtn.style.display = "none";
+      resetSelection();
+      startChallenge();
+    });
+
+    async function callEdgeFunction(payload) {
+      if (!SUPABASE_URL) {
+        // ローカルテスト用にモックを返す
+        console.warn("Supabase endpoint not configured – returning mock data.");
+        if (payload.action === "start") {
+          return { challengeId: "mock-" + Date.now(), targetIndices: [0, 1, 2, 3, 4] };
+        }
+        if (payload.action === "verify") {
+          const expected = [0, 1, 2, 3, 4];
+          const isMatch =
+            Array.isArray(payload.selectedIds) &&
+            payload.selectedIds.length === expected.length &&
+            payload.selectedIds.every((id, idx) => id === expected[idx]);
+          return isMatch
+            ? { correct: true, token: "mock-token-" + Date.now() }
+            : { correct: false };
+        }
+      }
+
+      const response = await fetch(
+        `${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "apikey": SUPABASE_ANON_KEY
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      const rawText = await response.text();
+      let result = {};
+      try {
+        result = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        result = { message: rawText };
+      }
+      if (!response.ok) {
+        const detail = result.error || result.message || response.statusText || "不明なエラー";
+        console.error(`[${FUNCTION_NAME}] HTTP ${response.status}:`, result);
+        throw new Error(`通信エラー (${response.status}): ${detail}`);
+      }
+      return result;
+    }
+
+    // ==== チャレンジ開始 ======================================================
+    async function startChallenge() {
+      try {
+        const result = await callEdgeFunction({ action: "start" });
+        if (!result.challengeId) throw new Error("challengeId が返されませんでした");
+        challengeId = result.challengeId;
+        if (Array.isArray(result.targetIndices) && result.targetIndices.length === 5) {
+          renderTargetIcons(result.targetIndices);
+        }
+        instruction.textContent = "下の5つのアイコンを左から順番通りに、上の街並みからクリックしてください。";
+      } catch (e) {
+        console.error("startChallenge failed:", e);
+        instruction.textContent = `チャレンジを開始できませんでした（${e.message}）。「やり直す」を押してください。`;
+        retryBtn.style.display = "inline-block";
+      }
+    }
+
+    // ==== アイコン選択ロジック ==============================================
+    cityscape.addEventListener("click", async ev => {
+      const icon = ev.target.closest(".pickable");
+      if (!icon || !challengeId || icon.classList.contains("selected") ||
+          selectedIds.length >= 5 || isVerifying) return;
+
+      const id = Number(icon.dataset.index);
+      if (!Number.isInteger(id)) return;
+
+      selectedIds.push(id);
+      icon.classList.add("selected");
+
+      // 数字ラベルを描画
+      const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      txt.setAttribute("x", icon.dataset.x);
+      txt.setAttribute("y", icon.dataset.y);
+      txt.setAttribute("class", "selection-number");
+      txt.textContent = selectedIds.length;
+      cityscape.appendChild(txt);
+
+      if (selectedIds.length < 5) {
+        instruction.textContent = `5つのアイコンを順番通りにクリックしてください。（${selectedIds.length}/5）`;
+        return;
+      }
+
+      await verifySelection();
+    });
+
+    async function verifySelection() {
+      isVerifying = true;
+      instruction.textContent = "選択結果を確認しています…";
+
+      try {
+        const result = await callEdgeFunction({
+          action: "verify",
+          challengeId,
+          selectedIds
+        });
+
+        if (result.correct === true && result.token) {
+          instruction.textContent = "あなたはロボットではありません。メイン画面へ移動します…";
+          instruction.dataset.token = result.token;
+          sessionStorage.setItem("human_verified_token", result.token);
+          setTimeout(() => {
+            window.location.href = "new_ai_chat.html";
+          }, 800);
+        } else {
+          instruction.textContent = "選択が正しくありません。「やり直す」から再試行してください。";
+          retryBtn.style.display = "inline-block";
+        }
+      } catch (e) {
+        console.error(e);
+        instruction.textContent = "結果を確認できませんでした。通信状態を確認してやり直してください。";
+        retryBtn.style.display = "inline-block";
+      } finally {
+        isVerifying = false;
+      }
+    }
+
+    // ページロード直後にチャレンジ開始
+    startChallenge();
+  </script>
+</body>
+</html>

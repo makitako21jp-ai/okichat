@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>研修プログラム作成・編集 - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tabs {
+      display: flex;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 1.5rem;
+    }
+    .tab-btn {
+      padding: 0.75rem 1.5rem;
+      background: none;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .tab-btn.active {
+      color: var(--primary-color);
+      border-bottom: 3px solid var(--primary-color);
+      margin-bottom: -2px;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .curriculum-section {
+      background: #f9fafb;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .loading-box {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>新人研修プログラム作成ツール</h1>
+    <div class="user-info">
+      <button class="logout-btn" onclick="location.href='dashboard.html'" style="border-color: white;">← ダッシュボードに戻る</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2 id="page-heading">新規研修プログラム作成</h2>
+
+      <!-- 入力フォームエリア -->
+      <div id="form-area">
+        <div class="form-group">
+          <label for="industry">業種</label>
+          <select id="industry">
+            <option value="IT">IT・通信</option>
+            <option value="製造">製造・物流</option>
+            <option value="小売">小売・サービス</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="job-type">対象職種</label>
+          <input type="text" id="job-type" placeholder="例: 新人エンジニア、カスタマーサポートなど">
+        </div>
+
+        <div class="form-group">
+          <label for="days">研修日数</label>
+          <input type="text" id="days" placeholder="例: 3日間、5日間など">
+        </div>
+
+        <div class="form-group">
+          <label for="theme">研修の目的・テーマ・自由記述</label>
+          <textarea id="theme" rows="4" placeholder="例: 非エンジニア出身の社員でも、Webシステムの全体像が理解でき、簡単なトラブルシューティングができるようになること。"></textarea>
+        </div>
+
+        <button type="button" id="generate-btn" class="btn" style="width: 100%;">AIで生成する</button>
+      </div>
+
+      <!-- ローディング表示（初期は非表示） -->
+      <div id="loading-area" class="loading-box" style="display: none;">
+        <p>🤖 AIが研修プログラムを構築中です。少々お待ちください...</p>
+      </div>
+
+      <!-- 生成結果プレビュー ＆ タブ切り替えエリア（初期は非表示） -->
+      <div id="preview-area" style="display: none; margin-top: 2rem;">
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab(event, 'tab-curriculum')">カリキュラム日程</button>
+          <button class="tab-btn" onclick="switchTab(event, 'tab-roles')">ロールプレイ台本</button>
+          <button class="tab-btn" onclick="switchTab(event, 'tab-quiz')">理解度チェック問題</button>
+        </div>
+
+        <!-- タブ1: カリキュラム -->
+        <div id="tab-curriculum" class="tab-content active">
+          <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">生成されたカリキュラム (インライン編集可能)</h3>
+          <div class="curriculum-section">
+            <label style="font-size: 0.9rem; color: var(--accent-color);">1日目：オリエンテーションと基礎知識</label>
+            <textarea rows="3" style="margin-top: 0.5rem;">会社の理念共有、ビジネスマナー、ITツールの基礎（Slack, 共有ドライブなど）の使い方。</textarea>
+          </div>
+          <div class="curriculum-section">
+            <label style="font-size: 0.9rem; color: var(--accent-color);">2日目：実務ワークとグループワーク</label>
+            <textarea rows="3" style="margin-top: 0.5rem;">先輩社員を交えたケーススタディ演習、報連相（報告・連絡・相談）のロールプレイング。</textarea>
+          </div>
+        </div>
+
+        <!-- タブ2: ロールプレイ台本 -->
+        <div id="tab-roles" class="tab-content">
+          <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">ロールプレイ台本</h3>
+          <div class="curriculum-section">
+            <textarea rows="4">【シチュエーション】顧客からのクレーム電話対応
+トレーニー（新人）: 「お電話ありがとうございます。〇〇社の〇〇でございます。」
+顧客役（指導員）: 「商品が予定通りに届かないんだけど、どうなっているの？」
+</textarea>
+          </div>
+        </div>
+
+        <!-- タブ3: 理解度チェック問題 -->
+        <div id="tab-quiz" class="tab-content">
+          <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">理解度チェックテスト</h3>
+          <div class="curriculum-section">
+            <textarea rows="4">Q1. 業務でトラブルが発生した際、最も最初に行うべき行動は何ですか？
+（選択肢または記述式の確認問題）</textarea>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+          <button type="button" class="btn" style="flex: 1;" onclick="alert('プログラムを保存しました！'); location.href='dashboard.html';">保存する</button>
+          <button type="button" class="btn btn-secondary" onclick="location.reload()">再生成する</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // 「AIで生成」ボタンの挙動テスト（ローディングを挟んでプレビューを表示）
+    document.getElementById('generate-btn').addEventListener('click', () => {
+      const formArea = document.getElementById('form-area');
+      const loadingArea = document.getElementById('loading-area');
+
+      formArea.style.display = 'none';
+      loadingArea.style.display = 'block';
+
+      setTimeout(() => {
+        loadingArea.style.display = 'none';
+        document.getElementById('preview-area').style.display = 'block';
+        document.getElementById('page-heading').innerText = '研修プログラム詳細・編集';
+      }, 1500);
+    });
+
+    // タブ切り替え関数
+    function switchTab(evt, tabId) {
+      const contents = document.querySelectorAll('.tab-content');
+      contents.forEach(c => c.classList.remove('active'));
+
+      const buttons = document.querySelectorAll('.tab-btn');
+      buttons.forEach(b => b.classList.remove('active'));
+
+      document.getElementById(tabId).classList.add('active');
+      evt.currentTarget.classList.add('active');
+    }
+
+    // もしURLパラメータに id があれば（詳細・編集画面として開かれた場合）の簡易処理
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('id')) {
+      document.getElementById('form-area').style.display = 'none';
+      document.getElementById('preview-area').style.display = 'block';
+      document.getElementById('page-heading').innerText = '研修プログラム詳細・編集 (保存済み)';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ログイン - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Supabase JS Client (v2) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- QRコードSVG生成ライブラリ (qrcode) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <style>
+    .error-box {
+      background-color: #fee2e2;
+      color: #b91c1c;
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+      display: none;
+    }
+    .info-box {
+      background-color: #e0f2fe;
+      color: #0369a1;
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" style="max-width: 480px; margin-top: 4rem;">
+    <div class="card">
+      <div id="error-message" class="error-box"></div>
+      <div id="info-message" class="info-box"></div>
+
+      <!-- 1. ログイン画面 -->
+      <div id="login-view">
+        <h2 class="text-center">ログイン</h2>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-email">メールアドレス</label>
+            <input type="email" id="login-email" required placeholder="sample@company.co.jp">
+          </div>
+          <div class="form-group">
+            <label for="login-password">パスワード</label>
+            <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="••••••••">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">ログイン</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="to-register" onclick="showView('register')">アカウントをお持ちでない方は新規登録</button>
+        </div>
+      </div>
+
+      <!-- 2. MFA（2段階認証）ログイン検証画面 -->
+      <div id="mfa-view" style="display: none;">
+        <h2 class="text-center">2段階認証 (MFA)</h2>
+        <p style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.95rem;">
+          認証アプリ（Google Authenticator等）に表示されている6桁のコードを入力してください。
+        </p>
+        <form id="mfa-form">
+          <div class="form-group">
+            <label for="mfa-code">認証コード (6桁)</label>
+            <input type="text" id="mfa-code" maxlength="6" required placeholder="123456" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.2rem;">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">認証してログイン</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="back-to-login" onclick="showView('login')">← ログイン画面に戻る</button>
+        </div>
+      </div>
+
+      <!-- 3. 新規登録画面 -->
+      <div id="register-view" style="display: none;">
+        <h2 class="text-center">新規アカウント登録</h2>
+        <form id="register-form">
+          <div class="form-group">
+            <label for="reg-email">メールアドレス</label>
+            <input type="email" id="reg-email" required placeholder="sample@company.co.jp">
+          </div>
+          <div class="form-group">
+            <label for="reg-password">パスワード（6文字以上）</label>
+            <input type="password" id="reg-password" minlength="6" required placeholder="••••••••">
+          </div>
+          <div class="form-group">
+            <label for="reg-password-confirm">パスワード（確認）</label>
+            <input type="password" id="reg-password-confirm" minlength="6" required placeholder="もう一度入力">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">次へ（MFA設定）</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="to-login" onclick="showView('login')">すでにアカウントをお持ちの方はこちら</button>
+        </div>
+      </div>
+
+      <!-- 4. 新規登録時のMFA設定ステップ -->
+      <div id="register-mfa-setup" style="display: none;">
+        <h2 class="text-center">MFA（2段階認証）の設定</h2>
+        <p style="margin-bottom: 1rem; font-size: 0.95rem; color: var(--text-muted);">
+          1. 認証アプリで下記のQRコードを読み取ってください。<br>
+          2. 表示された6桁のコードを入力して登録を完了してください。
+        </p>
+        
+        <!-- QRコードSVG表示コンテナ -->
+        <div style="text-align: center;">
+          <div id="mfa-qr-container" style="text-align: center; margin: 1rem 0; background: #fff; padding: 1rem; border: 1px solid var(--border-color); border-radius: 6px; display: inline-block;">
+          </div>
+        </div>
+
+        <form id="register-mfa-confirm-form">
+          <div class="form-group">
+            <label for="setup-mfa-code">確認コード (6桁)</label>
+            <input type="text" id="setup-mfa-code" maxlength="6" required placeholder="123456" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.2rem;">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">登録を完了する</button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // --- 画面切り替え関数（最優先でグローバル定義） ---
+    function showView(viewName) {
+      clearMessages();
+      document.getElementById('login-view').style.display = (viewName === 'login') ? 'block' : 'none';
+      document.getElementById('register-view').style.display = (viewName === 'register') ? 'block' : 'none';
+      document.getElementById('mfa-view').style.display = (viewName === 'mfa') ? 'block' : 'none';
+      document.getElementById('register-mfa-setup').style.display = (viewName === 'register-mfa') ? 'block' : 'none';
+    }
+
+    function clearMessages() {
+      const errorBox = document.getElementById("error-message");
+      const infoBox = document.getElementById("info-message");
+      if (errorBox) errorBox.style.display = "none";
+      if (infoBox) infoBox.style.display = "none";
+    }
+
+    function showError(msg) {
+      clearMessages();
+      const errorBox = document.getElementById("error-message");
+      if (errorBox) {
+        errorBox.textContent = msg;
+        errorBox.style.display = "block";
+      }
+    }
+
+    function showInfo(msg) {
+      clearMessages();
+      const infoBox = document.getElementById("info-message");
+      if (infoBox) {
+        infoBox.textContent = msg;
+        infoBox.style.display = "block";
+      }
+    }
+
+    // --- Supabase クライアント初期化 (変数名の衝突を避けるため supabaseClient とする) ---
+    const SUPABASE_URL = "https://uzkvmjlzjczomswbagcw.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_UyLFzz3AoXwDXeX8QakS_A_85YkRBjs";
+    
+    let supabaseClient = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (e) {
+      console.warn("Supabase初期化警告:", e);
+    }
+
+    let currentFactorId = null;
+    const qrContainer = document.getElementById('mfa-qr-container');
+
+    // 1. ログイン処理
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearMessages();
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      try {
+        if (!supabaseClient) throw new Error("Supabaseクライアントが読み込まれていません。ネットワーク環境等をご確認ください。");
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        // MFAレベルの確認
+        const { data: aalData, error: aalError } = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aalError) throw aalError;
+
+        if (aalData.nextLevel === 'aal2' && aalData.currentLevel !== 'aal2') {
+          // MFAが必要
+          const { data: factorData, error: factorError } = await supabaseClient.auth.mfa.listFactors();
+          if (factorError) throw factorError;
+
+          const totpFactor = (factorData.totp || []).find(f => f.status === 'verified') || (factorData.totp || [])[0];
+          if (!totpFactor) {
+            throw new Error("MFAファクターが見つかりませんでした。");
+          }
+          currentFactorId = totpFactor.id;
+          showView('mfa');
+        } else {
+          window.location.href = 'dashboard.html';
+        }
+      } catch (err) {
+        showError(err.message || "ログインに失敗しました。");
+      }
+    });
+
+    // 2. ログイン時のMFAコード検証
+    document.getElementById('mfa-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearMessages();
+      const code = document.getElementById('mfa-code').value.trim();
+
+      try {
+        if (!currentFactorId) throw new Error("認証ファクターIDが見つかりません。");
+        const { data: challengeData, error: challengeError } = await supabaseClient.auth.mfa.challenge({ factorId: currentFactorId });
+        if (challengeError) throw challengeError;
+
+        const { data, error } = await supabaseClient.auth.mfa.verify({
+          factorId: currentFactorId,
+          challengeId: challengeData.id,
+          code
+        });
+        if (error) throw error;
+
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        showError(err.message || "MFAコードの検証に失敗しました。");
+      }
+    });
+
+    // 3. 新規登録 & Supabase MFA (TOTP) の登録とQRコード表示
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearMessages();
+      const email = document.getElementById('reg-email').value;
+      const password = document.getElementById('reg-password').value;
+      const confirm = document.getElementById('reg-password-confirm').value;
+
+      if (password !== confirm) {
+        showError("パスワード（確認）が一致しません。");
+        return;
+      }
+
+      try {
+        if (!supabaseClient) throw new Error("Supabaseクライアントが読み込まれていません。ネットワーク環境等をご確認ください。");
+
+        // Supabase新規ユーザー登録
+        const { data: authData, error: signUpError } = await supabaseClient.auth.signUp({ email, password });
+        if (signUpError) throw signUpError;
+
+        // セッションが確立しているか確認（Email Confirmが有効な場合、sessionがnullの可能性があります）
+        if (!authData.session) {
+          showInfo("登録確認メールを送信しました。メール内の確認リンクをクリックした後にログインしてください。");
+          return;
+        }
+
+        // TOTPファクターを登録 (enroll)
+        const { data: mfaData, error: mfaError } = await supabaseClient.auth.mfa.enroll({
+          factorType: 'totp',
+          issuer: '新人研修ツール'
+        });
+        if (mfaError) throw mfaError;
+
+        currentFactorId = mfaData.id;
+        const totpUri = mfaData.totp.uri; // Supabase発行のotpauth URI
+
+        // QRコードをSVG描画
+        if (window.QRCode && QRCode.toString) {
+          QRCode.toString(totpUri, { type: 'svg', width: 180, margin: 1 }, (err, svgString) => {
+            if (!err) {
+              qrContainer.innerHTML = svgString;
+            } else {
+              console.error('QRコード生成エラー:', err);
+              qrContainer.textContent = 'QRコードの生成に失敗しました';
+            }
+          });
+        }
+
+        showView('register-mfa');
+      } catch (err) {
+        showError(err.message || "登録処理に失敗しました。");
+      }
+    });
+
+    // 4. 新規登録時のMFA確認コード検証 & 完了
+    document.getElementById('register-mfa-confirm-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearMessages();
+      const code = document.getElementById('setup-mfa-code').value.trim();
+
+      try {
+        if (!currentFactorId) throw new Error("認証ファクターIDが見つかりません。");
+        const { data: challengeData, error: challengeError } = await supabaseClient.auth.mfa.challenge({ factorId: currentFactorId });
+        if (challengeError) throw challengeError;
+
+        const { data, error } = await supabaseClient.auth.mfa.verify({
+          factorId: currentFactorId,
+          challengeId: challengeData.id,
+          code
+        });
+        if (error) throw error;
+
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        showError(err.message || "MFAコードの検証に失敗しました。");
+      }
+    });
+  </script>
+</body>
+</html>

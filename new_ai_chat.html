@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OKI Chat</title>
+  <style>
+    body {
+      font-family: Arial;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 40px;
+      touch-action: manipulation;
+    }
+    #chat-container {
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      padding: 10px;
+      height: 60vh;
+      overflow-y: auto;
+      margin-bottom: 20px;
+    }
+    #user-input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+      font-family: inherit;
+      resize: vertical;
+      box-sizing: border-box;
+      margin-bottom: 10px;
+    }
+    .button-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button, .btn-link {
+      padding: 15px 30px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 20px;
+      font-size: 18px;
+      cursor: pointer;
+      text-decoration: none; /* リンクの下線を消す */
+      display: inline-block;
+      text-align: center;
+      transition: background 0.3s;
+    }
+    button:hover, .btn-link:hover {
+      background: #0056b3;
+    }
+    #send-button {
+      width: auto;
+    }
+    /* カレンダーボタン専用の色（区別するため） */
+    .btn-calendar {
+      background: #28a745;
+    }
+    .btn-calendar:hover {
+      background: #218838;
+    }
+
+    @media (max-width: 600px) {
+      button, .btn-link {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1 style="text-align: center;">OKI Chat</h1>
+  
+  <div id="chat-container"></div>
+  
+  <div style="display: flex; flex-direction: column;">
+    <textarea id="user-input" rows="2" placeholder="Type your message... (Shift+Enterで改行 / Enterで送信)"></textarea>
+    
+    <div class="button-group">
+      <button id="send-button">Send</button>
+      <!-- target="_blank" で別タブで開く仕様になります -->
+      <a href="./calender.html" target="_blank" class="btn-link btn-calendar">check the calender</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+    import { requireAuth } from "./auth.js";
+
+    // A（login.html）の認証 & B（index_2.html）の人間判定を通過しているか確認
+    const humanToken = sessionStorage.getItem("human_verified_token");
+    if (!humanToken) {
+      window.location.href = "index_2.html";
+    }
+    const sessionPromise = requireAuth();
+
+    const chatContainer = document.getElementById("chat-container");
+    const userInput = document.getElementById("user-input");
+    const sendButton = document.getElementById("send-button");
+    let isSending = false;
+
+    sendButton.addEventListener('click', sendMessage);
+
+    userInput.addEventListener('keydown', (e) => {
+      // Enterキーが押されたか？ 且つ、Shiftキーは押されていないか？（IME変換中は除外）
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        // デフォルトの改行動作を防ぐ
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    async function sendMessage() {
+      const prompt = userInput.value.trim();
+      if (!prompt || isSending) return;
+
+      isSending = true;
+      sendButton.disabled = true;
+      addMessage("You", prompt);
+      userInput.value = "";
+
+      const loadingDiv = addMessage("AI", "応答を生成中…");
+
+      try {
+        const session = await sessionPromise;
+        if (!session) return;
+
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${session.access_token}`,
+            "apikey": SUPABASE_ANON_KEY,
+            "x-human-token": humanToken,
+          },
+          body: JSON.stringify({ message: prompt }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.error || `HTTP ${response.status}`);
+        }
+        const aiResponse = data.reply || data.candidates?.[0]?.content?.parts?.[0]?.text || "Error: No response";
+        loadingDiv.querySelector("span").textContent = aiResponse;
+      } catch (error) {
+        loadingDiv.querySelector("span").textContent = "Error: " + error.message;
+      } finally {
+        isSending = false;
+        sendButton.disabled = false;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+    }
+
+    function addMessage(sender, text) {
+      const messageDiv = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = `${sender}: `;
+      const span = document.createElement("span");
+      span.textContent = text;
+      messageDiv.appendChild(strong);
+      messageDiv.appendChild(span);
+      chatContainer.appendChild(messageDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return messageDiv;
+    }
+  </script>
+</body>
+</html>

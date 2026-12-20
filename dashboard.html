@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ダッシュボード - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .filter-bar {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .filter-bar input, .filter-bar select {
+      flex: 1;
+      min-width: 200px;
+    }
+    .grid-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+    .program-card {
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .program-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+      border-color: var(--accent-color);
+    }
+    .tag {
+      display: inline-block;
+      background-color: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.8rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+    .program-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--primary-color);
+    }
+    .program-meta {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 1rem;
+      border-top: 1px solid #f3f4f6;
+      padding-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>新人研修プログラム作成ツール</h1>
+    <div class="user-info">
+      <span>読み込み中...</span>
+      <button class="logout-btn">ログアウト</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="flex-between" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+      <h2>研修プログラム一覧</h2>
+      <a href="create.html" class="btn">+ 新規作成</a>
+    </div>
+
+    <!-- 検索・絞り込みバー -->
+    <div class="filter-bar card" style="padding: 1rem;">
+      <input type="text" id="search-input" placeholder="キーワードで検索（タイトル、テーマなど）...">
+      <select id="filter-industry">
+        <option value="">すべての業種</option>
+        <option value="IT">IT・通信</option>
+        <option value="製造">製造・物流</option>
+        <option value="小売">小売・サービス</option>
+      </select>
+      <select id="filter-job">
+        <option value="">すべての職種</option>
+        <option value="エンジニア">エンジニア職</option>
+        <option value="営業">営業職</option>
+        <option value="事務">事務・バックオフィス</option>
+      </select>
+    </div>
+
+    <!-- プログラム一覧（動的取得） -->
+    <div class="grid-list" id="program-grid">
+      <p style="color: var(--text-muted);">読み込み中...</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, signOut } from "./auth.js";
+    import { fetchTrainingPrograms } from "./api.js";
+
+    let allPrograms = [];
+
+    // 画面初期読み込み（未ログインならlogin.htmlへ強制リダイレクト）
+    async function init() {
+      const session = await requireAuth();
+      if (!session) return;
+
+      document.querySelector(".user-info span").textContent = session.user.email;
+      document.querySelector(".logout-btn").onclick = () => signOut();
+
+      try {
+        allPrograms = await fetchTrainingPrograms();
+        renderPrograms(allPrograms);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function renderPrograms(list) {
+      const grid = document.getElementById("program-grid");
+      grid.innerHTML = "";
+      if (list.length === 0) {
+        grid.innerHTML = "<p>研修プログラムがまだありません。「+ 新規作成」から作成してください。</p>";
+        return;
+      }
+
+      list.forEach((item) => {
+        const dateStr = new Date(item.created_at).toLocaleDateString("ja-JP");
+        const summary = item.content?.summary || "";
+        const card = document.createElement("div");
+        card.className = "program-card";
+        card.onclick = () => (window.location.href = `create.html?id=${item.id}`);
+        card.innerHTML = `
+          <div>
+            <span class="tag">${escapeHtml(item.industry)} / ${escapeHtml(item.role)} (${item.duration_days}日間)</span>
+            <div class="program-title">${escapeHtml(item.title)}</div>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">${escapeHtml(summary)}</p>
+          </div>
+          <div class="program-meta">作成日: ${dateStr}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // XSS対策のHTMLエスケープ
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // 検索・フィルタ処理
+    function applyFilter() {
+      const keyword = document.getElementById("search-input").value.toLowerCase();
+      const industry = document.getElementById("filter-industry").value;
+      const job = document.getElementById("filter-job").value;
+
+      const filtered = allPrograms.filter((p) => {
+        const matchKeyword =
+          p.title.toLowerCase().includes(keyword) ||
+          (p.content?.summary || "").toLowerCase().includes(keyword);
+        const matchIndustry = !industry || p.industry.includes(industry);
+        const matchJob = !job || p.role.includes(job);
+        return matchKeyword && matchIndustry && matchJob;
+      });
+      renderPrograms(filtered);
+    }
+
+    document.getElementById("search-input").addEventListener("input", applyFilter);
+    document.getElementById("filter-industry").addEventListener("change", applyFilter);
+    document.getElementById("filter-job").addEventListener("change", applyFilter);
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2027calender</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 50px;
+      padding: 24px;
+      background: white;
+      color: black;
+      font-family: Arial;
+    }
+
+    main {
+      display: block;
+      width: min(900px, 100%);
+      height: auto;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 32px;
+      text-align: center;
+    }
+
+    section {
+      margin-bottom: 48px;
+      text-align: center;
+    }
+
+    h2 {
+      margin-bottom: 12px;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    #instruction {
+      margin: 0;
+      color: black;
+      font-size: 30px;
+      text-align: center;
+    }
+
+    .icons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+    }
+
+    .icons svg {
+      width: 1500px;
+      height: 1500px;
+    }
+
+    .pickable {
+      cursor: pointer;
+    }
+
+    .pickable.selected {
+      opacity: 0.12;
+      pointer-events: none;
+    }
+
+    .calendar-image {
+      width: min(300px, 100%);
+    }
+  </style>
+</head>
+
+<body>
+  <p id="instruction">2027 CALENDAR</p>
+  <main class="icons" id="icons"></main>
+
+  <script>
+    // ==== データ定義 ==========================================================
+    const drawings = [
+      // JAN
+      `<image href="january.png" x="100" y="60" width="100" height="100" />`,
+
+      // FEB
+      `<image href="february.png" x="90" y="54" width="110" height="110" />`,
+
+      // MAR
+      `<image href="march.png" x="80" y="48" width="90" height="90" />`,
+
+      // APR
+      `<image href="april.png" x="80" y="48" width="150" height="150" />`,
+
+      // MAY
+      `<image href="may.png" x="120" y="120" width="90" height="90" />`,
+
+      // JUN
+      `<image href="june.png" x="100" y="100" width="180" height="180" />`,
+
+      // JUL
+      `<image href="july.png" x="100" y="100" width="150" height="150" />`,
+
+      // AUG
+      `<image href="august.png" x="100" y="100" width="140" height="140" />`,
+
+      // SEP
+      `<image href="september.png" x="100" y="100" width="100" height="100" />`,
+
+      // OCT
+      `<image href="october.png" x="100" y="100" width="90" height="90" />`,
+
+      // NOV
+      `<image href="november.png" x="100" y="100" width="100" height="100" />`,
+
+      // DEC
+      `<image href="december.png" x="100" y="100" width="90" height="90" />`
+    ];
+
+    const placements = [
+      { x: 90,  y: 255, size: 200, rotate: 0, flip: true },
+      { x: 450, y: 255, size: 200, rotate: 0, flip: true },
+      { x: 900, y: 255, size: 200, rotate: 0, flip: true },
+      { x: 90,  y: 510, size: 200, rotate: 0, flip: true },
+      { x: 450, y: 510, size: 200, rotate: 0, flip: true },
+      { x: 900, y: 510, size: 200, rotate: 0, flip: true },
+      { x: 90,  y: 765, size: 200, rotate: 0, flip: true },
+      { x: 450, y: 765, size: 200, rotate: 0, flip: true },
+      { x: 900, y: 765, size: 200, rotate: 0, flip: true },
+      { x: 90,  y: 1020, size: 200, rotate: 0, flip: true },
+      { x: 450, y: 1020, size: 200, rotate: 0, flip: true },
+      { x: 900, y: 1020, size: 200, rotate: 0, flip: true }
+    ];
+
+    const months = [
+      "January", "February", "March", "April", "May",
+      "June", "July", "August", "September", "October",
+      "November", "December"
+    ];
+
+    const icons = document.getElementById("icons");
+
+    drawings.forEach((drawing, index) => {
+      const match = drawing.match(/href="([^"]+)"/);
+      if (!match) return;
+
+      const section = document.createElement("section");
+      const heading = document.createElement("h2");
+      const image = document.createElement("img");
+
+      heading.textContent = months[index];
+      image.src = match[1];
+      image.alt = `${months[index]} 2027 calendar`;
+      image.className = "calendar-image";
+
+      section.appendChild(heading);
+      section.appendChild(image);
+      icons.appendChild(section);
+    });
+  </script>
+</body>
+</html>
+

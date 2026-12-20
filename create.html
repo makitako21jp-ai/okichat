@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>研修プログラム作成・編集 - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tabs {
+      display: flex;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 1.5rem;
+    }
+    .tab-btn {
+      padding: 0.75rem 1.5rem;
+      background: none;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .tab-btn.active {
+      color: var(--primary-color);
+      border-bottom: 3px solid var(--primary-color);
+      margin-bottom: -2px;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .curriculum-section {
+      background: #f9fafb;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .loading-box {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>新人研修プログラム作成ツール</h1>
+    <div class="user-info">
+      <button class="logout-btn" onclick="location.href='dashboard.html'" style="border-color: white;">← ダッシュボードに戻る</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2 id="page-heading">新規研修プログラム作成</h2>
+
+      <!-- 入力フォームエリア -->
+      <div id="form-area">
+        <div class="form-group">
+          <label for="industry">業種</label>
+          <select id="industry">
+            <option value="IT">IT・通信</option>
+            <option value="製造">製造・物流</option>
+            <option value="小売">小売・サービス</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="job-type">対象職種</label>
+          <input type="text" id="job-type" placeholder="例: 新人エンジニア、カスタマーサポートなど">
+        </div>
+
+        <div class="form-group">
+          <label for="days">研修日数</label>
+          <input type="number" id="days" value="3" min="1" max="30" placeholder="例: 3">
+        </div>
+
+        <div class="form-group">
+          <label for="theme">研修の目的・テーマ・自由記述</label>
+          <textarea id="theme" rows="4" placeholder="例: 非エンジニア出身の社員でも、Webシステムの全体像が理解でき、簡単なトラブルシューティングができるようになること。"></textarea>
+        </div>
+
+        <button type="button" id="generate-btn" class="btn" style="width: 100%;">AIで生成する</button>
+      </div>
+
+      <!-- ローディング表示（初期は非表示） -->
+      <div id="loading-area" class="loading-box" style="display: none;">
+        <p>🤖 AIが研修プログラムを構築中です。少々お待ちください...</p>
+      </div>
+
+      <!-- 生成結果プレビュー ＆ タブ切り替えエリア（初期は非表示） -->
+      <div id="preview-area" style="display: none; margin-top: 2rem;">
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab(event, 'tab-curriculum')">カリキュラム日程</button>
+          <button class="tab-btn" onclick="switchTab(event, 'tab-roles')">ロールプレイ台本</button>
+          <button class="tab-btn" onclick="switchTab(event, 'tab-quiz')">理解度チェック問題</button>
+        </div>
+
+        <!-- タブ1: カリキュラム -->
+        <div id="tab-curriculum" class="tab-content active">
+          <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">カリキュラム日程（直接編集可能）</h3>
+        </div>
+
+        <!-- タブ2: ロールプレイ台本 -->
+        <div id="tab-roles" class="tab-content">
+          <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">ロールプレイ台本</h3>
+          <div class="curriculum-section">
+            <textarea rows="6" style="width: 100%;"></textarea>
+          </div>
+        </div>
+
+        <!-- タブ3: 理解度チェック問題 -->
+        <div id="tab-quiz" class="tab-content">
+          <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">理解度チェック問題</h3>
+          <div class="curriculum-section">
+            <textarea rows="6" style="width: 100%;"></textarea>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+          <button type="button" class="btn" style="flex: 1;">保存する</button>
+          <button type="button" class="btn btn-secondary" onclick="location.reload()">再入力・再生成</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth } from "./auth.js";
+    import {
+      generateTrainingProgram,
+      saveTrainingProgram,
+      fetchTrainingProgramById,
+      deleteTrainingProgram
+    } from "./api.js";
+
+    let currentProgramId = null;
+    let currentGeneratedData = null;
+
+    async function init() {
+      const session = await requireAuth();
+      if (!session) return;
+
+      const urlParams = new URLSearchParams(window.location.search);
+      currentProgramId = urlParams.get("id");
+
+      if (currentProgramId) {
+        try {
+          const record = await fetchTrainingProgramById(currentProgramId);
+          currentGeneratedData = record.content;
+          currentGeneratedData.title = record.title;
+          document.getElementById("industry").value = record.industry;
+          document.getElementById("job-type").value = record.role;
+          document.getElementById("days").value = record.duration_days;
+
+          renderPreview(currentGeneratedData);
+          document.getElementById("form-area").style.display = "none";
+          document.getElementById("preview-area").style.display = "block";
+          document.getElementById("page-heading").innerText = `詳細・編集: ${record.title}`;
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+    }
+
+    // AI生成ボタン
+    document.getElementById("generate-btn").addEventListener("click", async () => {
+      const industry = document.getElementById("industry").value;
+      const role = document.getElementById("job-type").value.trim();
+      const days = parseInt(document.getElementById("days").value, 10) || 3;
+      const theme = document.getElementById("theme").value.trim();
+
+      if (!role) {
+        alert("対象職種を入力してください。");
+        return;
+      }
+
+      document.getElementById("form-area").style.display = "none";
+      document.getElementById("loading-area").style.display = "block";
+
+      try {
+        const generated = await generateTrainingProgram({
+          industry,
+          role,
+          duration_days: days,
+          theme,
+        });
+        currentGeneratedData = generated;
+        renderPreview(generated);
+
+        document.getElementById("loading-area").style.display = "none";
+        document.getElementById("preview-area").style.display = "block";
+        document.getElementById("page-heading").innerText = generated.title || "生成された研修プログラム";
+      } catch (err) {
+        alert(err.message);
+        document.getElementById("loading-area").style.display = "none";
+        document.getElementById("form-area").style.display = "block";
+      }
+    });
+
+    // プレビュー描画（日程ごとのテキストエリアを動的生成）
+    function renderPreview(data) {
+      const curriculumTab = document.getElementById("tab-curriculum");
+      curriculumTab.innerHTML = `<h3 style="margin-bottom: 1rem; font-size: 1.2rem;">カリキュラム日程（直接編集可能）</h3>`;
+
+      (data.curriculum || []).forEach((item, index) => {
+        const div = document.createElement("div");
+        div.className = "curriculum-section";
+        div.innerHTML = `
+          <label style="font-size: 0.95rem; color: var(--accent-color);">${item.day}日目：${item.theme}</label>
+          <textarea class="day-detail-input" data-index="${index}" rows="3" style="margin-top: 0.5rem; width: 100%;">${item.details}</textarea>
+        `;
+        curriculumTab.appendChild(div);
+      });
+
+      const rolesTextarea = document.querySelector("#tab-roles textarea");
+      if (rolesTextarea) {
+        rolesTextarea.value = typeof data.roleplay === 'string' ? data.roleplay : JSON.stringify(data.roleplay, null, 2);
+      }
+      const quizTextarea = document.querySelector("#tab-quiz textarea");
+      if (quizTextarea) {
+        quizTextarea.value = typeof data.quiz === 'string' ? data.quiz : JSON.stringify(data.quiz, null, 2);
+      }
+    }
+
+    // 保存ボタン処理
+    const saveBtn = document.querySelector("#preview-area .btn");
+    saveBtn.onclick = async () => {
+      try {
+        // インライン編集された内容を反映
+        const detailInputs = document.querySelectorAll(".day-detail-input");
+        detailInputs.forEach((textarea) => {
+          const idx = Number(textarea.dataset.index);
+          if (currentGeneratedData && currentGeneratedData.curriculum && currentGeneratedData.curriculum[idx]) {
+            currentGeneratedData.curriculum[idx].details = textarea.value;
+          }
+        });
+
+        const rolesTextarea = document.querySelector("#tab-roles textarea");
+        const quizTextarea = document.querySelector("#tab-quiz textarea");
+        if (rolesTextarea) currentGeneratedData.roleplay = rolesTextarea.value;
+        if (quizTextarea) currentGeneratedData.quiz = quizTextarea.value;
+
+        await saveTrainingProgram(
+          {
+            title: currentGeneratedData.title || "無題の研修プログラム",
+            industry: document.getElementById("industry").value,
+            role: document.getElementById("job-type").value || "一般",
+            duration_days: parseInt(document.getElementById("days").value, 10) || 3,
+            content: currentGeneratedData,
+          },
+          currentProgramId
+        );
+
+        alert("Supabaseにプログラムを保存しました！");
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    // タブ切り替え関数（グローバルに登録）
+    window.switchTab = function (evt, tabId) {
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      evt.currentTarget.classList.add("active");
+    };
+
+    init();
+  </script>
+</body>
+</html>

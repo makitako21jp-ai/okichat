@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ログイン - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container" style="max-width: 480px; margin-top: 5rem;">
+    <div class="card">
+      <div id="login-view">
+        <h2 class="text-center">ログイン</h2>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-email">メールアドレス</label>
+            <input type="email" id="login-email" required placeholder="sample@company.co.jp">
+          </div>
+          <div class="form-group">
+            <label for="login-password">パスワード</label>
+            <input type="password" id="login-password" required placeholder="••••••••">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">ログイン</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="to-register">アカウントをお持ちでない方は新規登録</button>
+        </div>
+      </div>
+
+      <!-- MFA（2段階認証）入力画面（初期は非表示） -->
+      <div id="mfa-view" style="display: none;">
+        <h2 class="text-center">2段階認証 (MFA)</h2>
+        <p style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.95rem;">
+          認証アプリ（Google Authenticator等）に表示されている6桁のコードを入力してください。
+        </p>
+        <form id="mfa-form">
+          <div class="form-group">
+            <label for="mfa-code">認証コード (6桁)</label>
+            <input type="text" id="mfa-code" maxlength="6" placeholder="123456" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.2rem;">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">認証してログイン</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="back-to-login">← ログイン画面に戻る</button>
+        </div>
+      </div>
+
+      <!-- 新規登録画面（初期は非表示） -->
+      <div id="register-view" style="display: none;">
+        <h2 class="text-center">新規アカウント登録</h2>
+        <form id="register-form">
+          <div class="form-group">
+            <label for="reg-email">メールアドレス</label>
+            <input type="email" id="reg-email" required placeholder="sample@company.co.jp">
+          </div>
+          <div class="form-group">
+            <label for="reg-password">パスワード</label>
+            <input type="password" id="reg-password" required placeholder="8文字以上">
+          </div>
+          <div class="form-group">
+            <label for="reg-password-confirm">パスワード（確認）</label>
+            <input type="password" id="reg-password-confirm" required placeholder="もう一度入力">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">次へ（MFA設定）</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="to-login">すでにアカウントをお持ちの方はこちら</button>
+        </div>
+      </div>
+
+      <!-- 新規登録時のMFA設定ステップ（初期は非表示） -->
+      <div id="register-mfa-setup" style="display: none;">
+        <h2 class="text-center">MFA（2段階認証）の設定</h2>
+        <p style="margin-bottom: 1rem; font-size: 0.95rem; color: var(--text-muted);">
+          1. 認証アプリで下記のQRコードを読み取ってください。<br>
+          2. 表示された6桁のコードを入力して登録を完了してください。
+        </p>
+        <div style="text-align: center; margin: 1rem 0; background: #eee; padding: 2rem; border-radius: 6px;">
+          [QRコードのダミー画像]
+        </div>
+        <form id="register-mfa-confirm-form">
+          <div class="form-group">
+            <label for="setup-mfa-code">確認コード (6桁)</label>
+            <input type="text" id="setup-mfa-code" maxlength="6" placeholder="123456" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.2rem;">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">登録を完了する</button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // 簡易的な画面切り替えのダミー挙動
+    const loginView = document.getElementById('login-view');
+    const mfaView = document.getElementById('mfa-view');
+    const registerView = document.getElementById('register-view');
+    const registerMfaSetup = document.getElementById('register-mfa-setup');
+
+    document.getElementById('to-register').addEventListener('click', () => {
+      loginView.style.display = 'none';
+      registerView.style.display = 'block';
+    });
+    document.getElementById('to-login').addEventListener('click', () => {
+      registerView.style.display = 'none';
+      loginView.style.display = 'block';
+    });
+    document.getElementById('back-to-login').addEventListener('click', () => {
+      mfaView.style.display = 'none';
+      loginView.style.display = 'block';
+    });
+
+    // ログインボタン押下時はMFA画面へ遷移するテスト挙動
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      loginView.style.display = 'none';
+      mfaView.style.display = 'block';
+    });
+
+    // MFA認証成功 -> ダッシュボードへ
+    document.getElementById('mfa-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      window.location.href = 'dashboard.html';
+    });
+
+    // 新規登録フォーム送信 -> MFA設定画面へ
+    document.getElementById('register-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      registerView.style.display = 'none';
+      registerMfaSetup.style.display = 'block';
+    });
+
+    // MFA設定完了 -> ダッシュボードへ
+    document.getElementById('register-mfa-confirm-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      window.location.href = 'dashboard.html';
+    });
+  </script>
+</body>
+</html>

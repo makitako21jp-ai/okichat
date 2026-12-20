@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ログイン - 新人研修プログラム作成ツール</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .error-box {
+      background-color: #fee2e2;
+      color: #b91c1c;
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" style="max-width: 480px; margin-top: 4rem;">
+    <div class="card">
+      <div id="error-message" class="error-box"></div>
+
+      <!-- 1. ログイン画面 -->
+      <div id="login-view">
+        <h2 class="text-center">ログイン</h2>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-email">メールアドレス</label>
+            <input type="email" id="login-email" required placeholder="sample@company.co.jp">
+          </div>
+          <div class="form-group">
+            <label for="login-password">パスワード</label>
+            <input type="password" id="login-password" required placeholder="••••••••">
+          </div>
+          <button type="submit" class="btn" id="login-submit-btn" style="width: 100%;">ログイン</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="to-register">アカウントをお持ちでない方は新規登録</button>
+        </div>
+      </div>
+
+      <!-- 2. MFA（2段階認証）ログイン検証画面 -->
+      <div id="mfa-view" style="display: none;">
+        <h2 class="text-center">2段階認証 (MFA)</h2>
+        <p style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.95rem;">
+          認証アプリに表示されている6桁のコードを入力してください。
+        </p>
+        <form id="mfa-form">
+          <div class="form-group">
+            <label for="mfa-code">認証コード (6桁)</label>
+            <input type="text" id="mfa-code" maxlength="6" required placeholder="123456" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.2rem;">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">認証してログイン</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="back-to-login">← ログイン画面に戻る</button>
+        </div>
+      </div>
+
+      <!-- 3. 新規登録画面 -->
+      <div id="register-view" style="display: none;">
+        <h2 class="text-center">新規アカウント登録</h2>
+        <form id="register-form">
+          <div class="form-group">
+            <label for="reg-email">メールアドレス</label>
+            <input type="email" id="reg-email" required placeholder="sample@company.co.jp">
+          </div>
+          <div class="form-group">
+            <label for="reg-password">パスワード（8文字以上推奨）</label>
+            <input type="password" id="reg-password" minlength="6" required placeholder="••••••••">
+          </div>
+          <div class="form-group">
+            <label for="reg-password-confirm">パスワード（確認）</label>
+            <input type="password" id="reg-password-confirm" minlength="6" required placeholder="もう一度入力">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">次へ（MFA設定）</button>
+        </form>
+        <div class="text-center mt-4">
+          <button type="button" class="link-btn" id="to-login">すでにアカウントをお持ちの方はこちら</button>
+        </div>
+      </div>
+
+      <!-- 4. 新規登録時のMFA設定ステップ -->
+      <div id="register-mfa-setup" style="display: none;">
+        <h2 class="text-center">MFA（2段階認証）の設定</h2>
+        <p style="margin-bottom: 1rem; font-size: 0.95rem; color: var(--text-muted);">
+          1. Google Authenticator等の認証アプリでQRコードを読み取ってください。<br>
+          2. 表示された6桁のコードを入力して登録を完了してください。
+        </p>
+        <div style="text-align: center; margin: 1rem 0; background: #fff; padding: 1rem; border: 1px solid var(--border-color); border-radius: 6px;">
+          <img id="mfa-qr-img" src="" alt="MFA QRコード" style="width: 200px; height: 200px;">
+        </div>
+        <form id="register-mfa-confirm-form">
+          <div class="form-group">
+            <label for="setup-mfa-code">確認コード (6桁)</label>
+            <input type="text" id="setup-mfa-code" maxlength="6" required placeholder="123456" style="text-align: center; letter-spacing: 0.5rem; font-size: 1.2rem;">
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">設定を完了してダッシュボードへ</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      signUp,
+      signInWithPassword,
+      enrollMfa,
+      verifyMfaCode,
+      getVerifiedTotpFactorId
+    } from "./auth.js";
+
+    const errorBox = document.getElementById("error-message");
+    const loginView = document.getElementById("login-view");
+    const mfaView = document.getElementById("mfa-view");
+    const registerView = document.getElementById("register-view");
+    const registerMfaSetup = document.getElementById("register-mfa-setup");
+
+    let currentFactorId = null;
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+    function clearError() {
+      errorBox.style.display = "none";
+    }
+
+    // 画面切り替え
+    document.getElementById("to-register").addEventListener("click", () => {
+      clearError();
+      loginView.style.display = "none";
+      registerView.style.display = "block";
+    });
+    document.getElementById("to-login").addEventListener("click", () => {
+      clearError();
+      registerView.style.display = "none";
+      loginView.style.display = "block";
+    });
+    document.getElementById("back-to-login").addEventListener("click", () => {
+      clearError();
+      mfaView.style.display = "none";
+      loginView.style.display = "block";
+    });
+
+    // ログイン処理
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const email = document.getElementById("login-email").value;
+      const password = document.getElementById("login-password").value;
+
+      try {
+        const { requiresMfa } = await signInWithPassword(email, password);
+        if (requiresMfa) {
+          currentFactorId = await getVerifiedTotpFactorId();
+          loginView.style.display = "none";
+          mfaView.style.display = "block";
+        } else {
+          window.location.href = "dashboard.html";
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    // ログイン時MFAコード検証
+    document.getElementById("mfa-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const code = document.getElementById("mfa-code").value.trim();
+      try {
+        await verifyMfaCode(currentFactorId, code);
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    // 新規登録 ＆ MFA QRコード発行
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const email = document.getElementById("reg-email").value;
+      const password = document.getElementById("reg-password").value;
+      const confirm = document.getElementById("reg-password-confirm").value;
+
+      if (password !== confirm) {
+        showError("パスワード（確認）が一致しません。");
+        return;
+      }
+
+      try {
+        await signUp(email, password);
+        // 登録直後にMFAのQRコードを発行
+        const mfaData = await enrollMfa();
+        currentFactorId = mfaData.id;
+        document.getElementById("mfa-qr-img").src = mfaData.totp.qr_code;
+
+        registerView.style.display = "none";
+        registerMfaSetup.style.display = "block";
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    // 新規登録時MFA検証完了
+    document.getElementById("register-mfa-confirm-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const code = document.getElementById("setup-mfa-code").value.trim();
+      try {
+        await verifyMfaCode(currentFactorId, code);
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+  </script>
+</body>
+</html>
