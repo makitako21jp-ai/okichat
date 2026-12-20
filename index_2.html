@@ -406,11 +406,13 @@
         if (result.correct === true && result.token) {
           instruction.textContent = "あなたはロボットではありません。メイン画面へ移動します…";
           instruction.dataset.token = result.token;
-          sessionStorage.setItem("human_verified_token", result.token);
-          localStorage.setItem("human_verified_token", result.token);
+          try {
+            sessionStorage.setItem("human_verified_token", result.token);
+            localStorage.setItem("human_verified_token", result.token);
+          } catch (_) {}
           setTimeout(() => {
-            window.location.href = `new_ai_chat.html#token=${encodeURIComponent(result.token)}`;
-          }, 800);
+            window.location.href = `new_ai_chat.html?v=2#token=${encodeURIComponent(result.token)}`;
+          }, 500);
         } else {
           instruction.textContent = "選択が正しくありません。「やり直す」から再試行してください。";
           retryBtn.style.display = "inline-block";

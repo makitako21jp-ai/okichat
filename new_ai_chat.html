@@ -92,15 +92,18 @@
     // A（login.html）の認証 & B（index_2.html）の人間判定を通過しているか確認
     const hashParams = new URLSearchParams(window.location.hash.slice(1));
     const hashToken = hashParams.get("token");
-    if (hashToken) {
-      sessionStorage.setItem("human_verified_token", hashToken);
-      localStorage.setItem("human_verified_token", hashToken);
-      history.replaceState(null, "", "new_ai_chat.html");
-    }
-    const humanToken =
-      hashToken ||
-      sessionStorage.getItem("human_verified_token") ||
-      localStorage.getItem("human_verified_token");
+    let storedToken = null;
+    try {
+      if (hashToken) {
+        sessionStorage.setItem("human_verified_token", hashToken);
+        localStorage.setItem("human_verified_token", hashToken);
+        history.replaceState(null, "", "new_ai_chat.html");
+      }
+      storedToken =
+        sessionStorage.getItem("human_verified_token") ||
+        localStorage.getItem("human_verified_token");
+    } catch (_) {}
+    const humanToken = hashToken || storedToken;
     if (!humanToken) {
       window.location.href = "index_2.html";
     }
