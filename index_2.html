@@ -407,8 +407,9 @@
           instruction.textContent = "あなたはロボットではありません。メイン画面へ移動します…";
           instruction.dataset.token = result.token;
           sessionStorage.setItem("human_verified_token", result.token);
+          localStorage.setItem("human_verified_token", result.token);
           setTimeout(() => {
-            window.location.href = "new_ai_chat.html";
+            window.location.href = `new_ai_chat.html#token=${encodeURIComponent(result.token)}`;
           }, 800);
         } else {
           instruction.textContent = "選択が正しくありません。「やり直す」から再試行してください。";
