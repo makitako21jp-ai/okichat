@@ -68,9 +68,26 @@
         width: 100%;
       }
     }
+    #weatherBox{
+      position:fixed;
+      top:10px; right:10px;
+      max-width:300px;
+      padding:12px;
+      background:rgba(255,255,255,0.9);
+      border:1px solid #aaa;
+      border-radius:6px;
+      font-family:sans-serif;
+      font-size:14px;
+      line-height:1.4;
+      box-shadow:0 2px 6px rgba(0,0,0,0.2);
+      overflow-y:auto;
+      max-height:80vh;
+    }
   </style>
+  <script defer src="weather_supabase.js"></script>
 </head>
 <body>
+  <div id="weatherBox">ロード中…</div>
   <h1 style="text-align: center;">OKI Chat</h1>
   
   <div id="chat-container"></div>
